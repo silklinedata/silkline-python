@@ -1,0 +1,17 @@
+# Publishes to PyPI when a GitHub release is published (PyPI trusted publishing: no token stored anywhere).
+name: publish
+on:
+  release:
+    types: [published]
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: python3 -m unittest discover tests
+      - run: uv build
+      - uses: pypa/gh-action-pypi-publish@release/v1
