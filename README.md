@@ -40,7 +40,7 @@ Endpoint names are `platform/mode`. Each one's parameters, fields and price are 
 ## Also
 
 - **AI agents**: the same endpoints as an MCP server for Claude, Cursor and VS Code: [silklinedata/silkline-mcp](https://github.com/silklinedata/silkline-mcp)
-- **Node.js**: [`npm i silkline`](https://github.com/silklinedata/silkline-node)
+- **Node.js**: [`npm i github:silklinedata/silkline-node`](https://github.com/silklinedata/silkline-node)
 - **Free data**: China's five hot lists in English, one CSV a day: [silklinedata/china-trending-daily](https://github.com/silklinedata/china-trending-daily)
 - [Docs](https://silklinedata.com/docs) · [Pricing](https://silklinedata.com/pricing) · [Status](https://silklinedata.com/status)
 
