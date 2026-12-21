@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "silkline"
+version = "0.1.0"
+description = "Live data from Xiaohongshu, Douyin, Weibo, Taobao, TikTok and 30 more platforms through one API. Pay per record."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [{ name = "Silkline", email = "hello@silklinedata.com" }]
+keywords = ["xiaohongshu", "douyin", "weibo", "taobao", "tiktok", "rednote", "scraper", "api", "chinese social media", "web scraping"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Intended Audience :: Developers",
+  "Topic :: Internet :: WWW/HTTP",
+]
+
+[project.urls]
+Homepage = "https://silklinedata.com"
+Documentation = "https://silklinedata.com/docs"
+Source = "https://github.com/silklinedata/silkline-python"
+Pricing = "https://silklinedata.com/pricing"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/silkline"]

@@ -1,0 +1,79 @@
+"""Offline: a local server stands in for the API. Run: python3 -m unittest discover tests"""
+import json
+import sys
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from silkline import Silkline, SilklineError  # noqa: E402
+
+SEEN: list[dict] = []
+PLAN: list[tuple[int, dict, dict]] = []
+
+
+class Fake(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _answer(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        SEEN.append({"path": self.path, "headers": dict(self.headers), "body": json.loads(body) if body else None})
+        status, payload, headers = PLAN.pop(0)
+        self.send_response(status)
+        for k, v in headers.items():
+            self.send_header(k, v)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(payload).encode())
+
+    do_GET = do_POST = _answer
+
+
+class ClientTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.sl = Silkline("slk_test", base_url=f"http://127.0.0.1:{cls.server.server_port}", retries=2)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def setUp(self):
+        SEEN.clear()
+        PLAN.clear()
+
+    def test_a_retried_call_keeps_its_idempotency_key(self):
+        PLAN.extend([(409, {"error": {"code": "request_in_progress", "message": "wait"}}, {"Retry-After": "0"}),
+                     (200, {"data": [{"id": 1}], "cursor": None, "meta": {"charged_usd": "0.002", "request_id": "req_1"}}, {})])
+        page = self.sl.call("weibo/hot")
+        self.assertEqual(page.data, [{"id": 1}])
+        self.assertEqual(page.charged_usd, 0.002)
+        self.assertEqual(SEEN[0]["headers"]["Idempotency-Key"], SEEN[1]["headers"]["Idempotency-Key"])
+        self.assertEqual(SEEN[0]["headers"]["Authorization"], "Bearer slk_test")
+
+    def test_records_pages_with_the_cursor_and_stops_at_max_records(self):
+        PLAN.extend([(200, {"data": [{"id": 1}, {"id": 2}], "cursor": "c2", "meta": {"charged_usd": "0.01"}}, {}),
+                     (200, {"data": [{"id": 3}, {"id": 4}], "cursor": "c3", "meta": {"charged_usd": "0.01"}}, {})])
+        got = list(self.sl.records("xiaohongshu/search", {"keyword": "x"}, max_records=3, page_size=2))
+        self.assertEqual([r["id"] for r in got], [1, 2, 3])
+        self.assertEqual(SEEN[1]["body"], {"keyword": "x", "cursor": "c2", "limit": 1})
+
+    def test_records_stops_once_the_charge_reaches_max_usd(self):
+        PLAN.append((200, {"data": [{"id": 1}], "cursor": "c2", "meta": {"charged_usd": "0.5"}}, {}))
+        self.assertEqual(len(list(self.sl.records("a/b", max_records=10, max_usd=0.5))), 1)
+        self.assertEqual(len(SEEN), 1)
+
+    def test_an_error_is_raised_with_its_code_and_not_retried(self):
+        PLAN.append((401, {"error": {"code": "invalid_key", "message": "bad", "retryable": False}, "meta": {"request_id": "req_2"}}, {}))
+        with self.assertRaises(SilklineError) as e:
+            self.sl.balance()
+        self.assertEqual((e.exception.status, e.exception.code, e.exception.request_id), (401, "invalid_key", "req_2"))
+        self.assertEqual(len(SEEN), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
