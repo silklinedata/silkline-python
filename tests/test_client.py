@@ -74,6 +74,18 @@ class ClientTest(unittest.TestCase):
         self.assertEqual((e.exception.status, e.exception.code, e.exception.request_id), (401, "invalid_key", "req_2"))
         self.assertEqual(len(SEEN), 1)
 
+    def test_the_comments_example_gives_every_platform_the_same_columns(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "examples"))
+        from comments_to_csv import comments
+        PLAN.append((200, {"data": [{"commentId": "1", "text": "a", "likeCount": 0, "replyCount": 2, "createdAt": "2026-12-01"}],
+                           "cursor": None, "meta": {"charged_usd": "0.0008"}}, {}))
+        PLAN.append((200, {"data": [{"commentId": "2", "text": "b", "likes": 5, "publishedAt": "2026-12-02"}],
+                           "cursor": None, "meta": {"charged_usd": "0.006"}}, {}))
+        d = list(comments(self.sl, "douyin", "v1", replies=True))
+        x = list(comments(self.sl, "xiaohongshu", "n1"))
+        self.assertEqual((d[0]["likes"], d[0]["publishedAt"], x[0]["likes"], x[0]["publishedAt"]), (0, "2026-12-01", 5, "2026-12-02"))
+        self.assertEqual((SEEN[0]["body"]["videos"], SEEN[0]["body"]["includeReplies"], SEEN[1]["body"]["notes"]), (["v1"], True, ["n1"]))
+
 
 if __name__ == "__main__":
     unittest.main()
