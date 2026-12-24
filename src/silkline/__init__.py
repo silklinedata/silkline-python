@@ -1,6 +1,7 @@
 """Silkline: live data from 35 platforms (Xiaohongshu, Douyin, Weibo, Taobao, TikTok, ...) through one API.
 
     from silkline import Silkline
+    print(Silkline().demo().data)        # a stored real answer: no key, no charge
     sl = Silkline()                      # reads SILKLINE_API_KEY
     page = sl.call("weibo/hot")
     for note in sl.records("xiaohongshu/search", {"keyword": "防晒霜"}, max_records=200, max_usd=0.5):
@@ -10,6 +11,7 @@ Standard library only. https://silklinedata.com/docs
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import time
@@ -19,10 +21,11 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Iterator
 
-__all__ = ["Silkline", "Page", "SilklineError"]
-__version__ = "0.1.0"
+__all__ = ["Silkline", "Page", "Job", "SilklineError"]
+__version__ = "0.2.0"
 
 API = "https://api.silklinedata.com"
+MAX_WAIT = 60  # seconds; a longer Retry-After (a daily cap, say) is raised to the caller instead of slept through
 
 
 class SilklineError(Exception):
@@ -47,9 +50,20 @@ class Page:
     meta: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class Job:
+    """A finished job: its records and what it was charged. `status` is "succeeded", "partial" or "cancelled", and
+    `reason` says why it ended early."""
+    id: str
+    status: str
+    reason: str | None
+    data: list[dict[str, Any]]
+    charged_usd: float
+
+
 class Silkline:
     """A client for https://api.silklinedata.com. `api_key` defaults to $SILKLINE_API_KEY; get one at
-    https://silklinedata.com/keys. Calls that fail in a way worth retrying (409 still running, 429, 5xx) are retried
+    https://silklinedata.com/keys. A dropped connection, and any error the API marks as retryable, is retried
     up to `retries` times with the same Idempotency-Key, so a retried call is charged once."""
 
     def __init__(self, api_key: str | None = None, base_url: str | None = None, timeout: float = 120, retries: int = 3):
@@ -67,6 +81,10 @@ class Silkline:
         """Every platform with its number of endpoints and its page (no key needed)."""
         return self._send("GET", "/v1/platforms", auth=False)["data"]
 
+    def demo(self, endpoint: str = "weibo/hot") -> Page:
+        """A stored real answer, to see the shape of the data (no key needed, never charged)."""
+        return _page(self._send("GET", f"/v1/demo/{endpoint.strip('/')}", auth=False))
+
     def balance(self) -> dict[str, Any]:
         """This key's balance: paid, trial, held by running requests. Free."""
         return self._send("GET", "/v1/balance")["data"]
@@ -82,9 +100,7 @@ class Silkline:
             body["cursor"] = cursor
         if limit is not None:
             body["limit"] = limit
-        answer = self._send("POST", f"/v1/{endpoint.strip('/')}", body, idempotency=str(uuid.uuid4()))
-        meta = answer.get("meta") or {}
-        return Page(answer.get("data") or [], answer.get("cursor"), float(meta.get("charged_usd") or 0), meta.get("request_id"), meta)
+        return _page(self._send("POST", f"/v1/{endpoint.strip('/')}", body, idempotency=str(uuid.uuid4())))
 
     def records(self, endpoint: str, params: dict[str, Any] | None = None, *, max_records: int = 100,
                 max_usd: float | None = None, page_size: int = 100) -> Iterator[dict[str, Any]]:
@@ -101,6 +117,26 @@ class Silkline:
             cursor = page.cursor
             if not cursor or not page.data:
                 return
+
+    def run_job(self, endpoint: str, params: dict[str, Any] | None = None, *, limit: int = 100, poll_seconds: float = 5) -> Job:
+        """Submit a job, wait for it and return its records. For more than 100 records in one go (up to 10,000), and for
+        the endpoints that run only as a job (a plain call answers `use_jobs`). Charged like single calls; `limit` caps it."""
+        job = self._send("POST", f"/v1/{endpoint.strip('/')}/jobs", {**(params or {}), "limit": limit}, idempotency=str(uuid.uuid4()))["data"]
+        path = f"/v1/jobs/{job['id']}"
+        while job["status"] in ("queued", "running", "cancelling"):
+            time.sleep(poll_seconds)
+            job = self._send("GET", path)["data"]
+        charged = float(job.get("charged_usd") or 0)
+        if job["status"] in ("failed", "not_found"):
+            code = job.get("reason") or job["status"]
+            raise SilklineError(200, code, f"job {job['id']} ended {job['status']}", charged_usd=charged)
+        records: list[dict[str, Any]] = []
+        offset = 0 if job.get("items") else None
+        while offset is not None:
+            batch = self._send("GET", f"{path}/results?offset={offset}&limit=1000")
+            records += batch["data"]
+            offset = batch.get("next_offset")
+        return Job(job["id"], job["status"], job.get("reason"), records, charged)
 
     # -- transport -----------------------------------------------------------------------------------------------
 
@@ -121,12 +157,22 @@ class Silkline:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
                     return json.load(r)
             except urllib.error.HTTPError as e:
-                err = _error(e)
-                if attempt < self.retries and (err.status in (409, 429) or err.status >= 500 or err.retryable):
-                    time.sleep(err.retry_after if err.retry_after is not None else 2 ** attempt)
-                    continue
-                raise err from None
+                with e:
+                    err = _error(e)
+                wait = err.retry_after if err.retry_after is not None else 2 ** attempt
+                if attempt == self.retries or not err.retryable or wait > MAX_WAIT:
+                    raise err from None
+            except (OSError, http.client.HTTPException, ValueError) as e:  # dropped, timed out, or cut off part-way
+                wait = 2 ** attempt
+                if attempt == self.retries:
+                    raise SilklineError(0, "connection_error", f"No answer from {self.base_url}: {e}", retryable=True) from e
+            time.sleep(wait)
         raise AssertionError("unreachable")
+
+
+def _page(answer: dict[str, Any]) -> Page:
+    meta = answer.get("meta") or {}
+    return Page(answer.get("data") or [], answer.get("cursor"), float(meta.get("charged_usd") or 0), meta.get("request_id"), meta)
 
 
 def _error(e: urllib.error.HTTPError) -> SilklineError:
@@ -136,5 +182,6 @@ def _error(e: urllib.error.HTTPError) -> SilklineError:
         payload = {}
     err, meta = payload.get("error") or {}, payload.get("meta") or {}
     after = e.headers.get("Retry-After") if e.headers else None
-    return SilklineError(e.code, err.get("code") or "http_error", err.get("message") or str(e.reason), bool(err.get("retryable")),
+    return SilklineError(e.code, err.get("code") or "http_error", err.get("message") or str(e.reason),
+                         bool(err.get("retryable", e.code == 429 or e.code >= 500)),
                          meta.get("request_id"), float(meta.get("charged_usd") or 0), float(after) if after and after.isdigit() else None)

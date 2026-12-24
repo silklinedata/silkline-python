@@ -3,6 +3,7 @@ import json
 import sys
 import threading
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -21,6 +22,9 @@ class Fake(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         SEEN.append({"path": self.path, "headers": dict(self.headers), "body": json.loads(body) if body else None})
         status, payload, headers = PLAN.pop(0)
+        if not status:  # hang up without an answer
+            self.close_connection = True
+            return
         self.send_response(status)
         for k, v in headers.items():
             self.send_header(k, v)
@@ -47,7 +51,7 @@ class ClientTest(unittest.TestCase):
         PLAN.clear()
 
     def test_a_retried_call_keeps_its_idempotency_key(self):
-        PLAN.extend([(409, {"error": {"code": "request_in_progress", "message": "wait"}}, {"Retry-After": "0"}),
+        PLAN.extend([(409, {"error": {"code": "request_in_progress", "message": "wait", "retryable": True}}, {"Retry-After": "0"}),
                      (200, {"data": [{"id": 1}], "cursor": None, "meta": {"charged_usd": "0.002", "request_id": "req_1"}}, {})])
         page = self.sl.call("weibo/hot")
         self.assertEqual(page.data, [{"id": 1}])
@@ -85,6 +89,46 @@ class ClientTest(unittest.TestCase):
         x = list(comments(self.sl, "xiaohongshu", "n1"))
         self.assertEqual((d[0]["likes"], d[0]["publishedAt"], x[0]["likes"], x[0]["publishedAt"]), (0, "2026-12-01", 5, "2026-12-02"))
         self.assertEqual((SEEN[0]["body"]["videos"], SEEN[0]["body"]["includeReplies"], SEEN[1]["body"]["notes"]), (["v1"], True, ["n1"]))
+
+    def test_a_409_that_cannot_succeed_later_is_not_retried(self):
+        PLAN.append((409, {"error": {"code": "use_jobs", "message": "job only", "retryable": False}}, {}))
+        with self.assertRaises(SilklineError):
+            self.sl.call("jd/reviews")
+        self.assertEqual(len(SEEN), 1)
+
+    def test_a_long_wait_is_raised_and_not_slept_through(self):
+        PLAN.append((429, {"error": {"code": "daily_cap", "message": "tomorrow", "retryable": True}}, {"Retry-After": "7200"}))
+        with self.assertRaises(SilklineError) as e:
+            self.sl.call("weibo/hot")
+        self.assertEqual((e.exception.code, e.exception.retry_after, len(SEEN)), ("daily_cap", 7200, 1))
+
+    def test_a_dropped_connection_is_retried_with_the_same_key(self):
+        PLAN.extend([(0, {}, {}), (200, {"data": [{"id": 1}], "meta": {"charged_usd": "0.002"}}, {})])
+        with mock.patch("silkline.time.sleep"):
+            self.assertEqual(self.sl.call("weibo/hot").data, [{"id": 1}])
+        self.assertEqual(SEEN[0]["headers"]["Idempotency-Key"], SEEN[1]["headers"]["Idempotency-Key"])
+
+    def test_the_demo_needs_no_key(self):
+        PLAN.append((200, {"data": [{"rank": 1}], "meta": {"charged_usd": "0.000000"}}, {}))
+        self.assertEqual(self.sl.demo().data, [{"rank": 1}])
+        self.assertEqual(SEEN[0]["path"], "/v1/demo/weibo/hot")
+        self.assertNotIn("Authorization", SEEN[0]["headers"])
+
+    def test_a_job_is_followed_and_its_results_are_paged(self):
+        PLAN.extend([(202, {"data": {"id": "job_1", "status": "queued", "items": 0}}, {}),
+                     (200, {"data": {"id": "job_1", "status": "partial", "reason": "budget_reached", "items": 3, "charged_usd": "0.03"}}, {}),
+                     (200, {"data": [{"id": 1}, {"id": 2}], "next_offset": 2}, {}),
+                     (200, {"data": [{"id": 3}], "next_offset": None}, {})])
+        job = self.sl.run_job("jd/reviews", {"items": ["1"]}, limit=7, poll_seconds=0)
+        self.assertEqual((job.status, job.reason, job.charged_usd, len(job.data)), ("partial", "budget_reached", 0.03, 3))
+        self.assertEqual(SEEN[0]["body"], {"items": ["1"], "limit": 7})
+        self.assertEqual(SEEN[3]["path"], "/v1/jobs/job_1/results?offset=2&limit=1000")
+
+    def test_a_failed_job_raises_with_its_reason(self):
+        PLAN.append((202, {"data": {"id": "job_1", "status": "failed", "reason": "not_collected", "items": 0, "charged_usd": "0"}}, {}))
+        with self.assertRaises(SilklineError) as e:
+            self.sl.run_job("jd/reviews")
+        self.assertEqual(e.exception.code, "not_collected")
 
 
 if __name__ == "__main__":

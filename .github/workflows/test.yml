@@ -1,0 +1,25 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run --no-project --python ${{ matrix.python }} python -m unittest discover tests
+  installed: # what a new user does: install the package, then the free demo from the README
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv build --wheel
+      - run: uv venv /tmp/new && uv pip install --python /tmp/new dist/*.whl
+      - run: cd /tmp && /tmp/new/bin/python -c "from silkline import Silkline; assert Silkline().demo().data"
