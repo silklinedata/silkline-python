@@ -54,9 +54,9 @@ python3 examples/comments_to_csv.py douyin 7652213670639231729 --max-records 200
 | Douyin | [`douyin/comments`](https://silklinedata.com/endpoints/douyin/comments) | $0.15 | $0.0008 | 10 |
 | Weibo | [`weibo/comments`](https://silklinedata.com/endpoints/weibo/comments) | $0.40 | $0.0025 | 10 |
 | Bilibili | [`bilibili/comments`](https://silklinedata.com/endpoints/bilibili/comments) | $0.50 | $0.0030 | 10 |
-| Xiaohongshu | [`xiaohongshu/comments`](https://silklinedata.com/endpoints/xiaohongshu/comments) | $1.00 | $0.0080 | 10 |
+| Xiaohongshu | [`xiaohongshu/comments`](https://silklinedata.com/endpoints/xiaohongshu/comments) | $1.20 | $0.0080 | 10 |
 
-Prices as listed on 2026-12-24; the live ones are in [pricing.json](https://silklinedata.com/pricing.json). You pay for the comments returned or the page minimum, whichever is more: 200 Douyin comments in full pages cost $0.03, and a video with 3 comments costs $0.0008. All four run on trial credit.
+Prices as listed on 2026-12-25; the live ones are in [pricing.json](https://silklinedata.com/pricing.json). You pay for the comments returned or the page minimum, whichever is more: 200 Douyin comments in full pages cost $0.03, and a video with 3 comments costs $0.0008. All four run on trial credit.
 
 Douyin's own open platform has a comment API too, but it only reads videos of accounts that have authorised your app ([what it gives](https://silklinedata.com/platforms/douyin/official-api)). If the videos are your own, start there.
 
