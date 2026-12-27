@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterator
 
 __all__ = ["Silkline", "Page", "Job", "SilklineError"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 API = "https://api.silklinedata.com"
 MAX_WAIT = 60  # seconds; a longer Retry-After (a daily cap, say) is raised to the caller instead of slept through

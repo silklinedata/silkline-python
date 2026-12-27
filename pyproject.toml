@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "silkline"
-version = "0.2.0"
+version = "0.2.1"
 description = "Live data from Xiaohongshu, Douyin, Weibo, Taobao, TikTok and 30 more platforms through one API. Pay per record."
 readme = "README.md"
 license = "MIT"
@@ -21,7 +21,7 @@ classifiers = [
 [project.urls]
 Homepage = "https://silklinedata.com"
 Documentation = "https://silklinedata.com/docs"
-Source = "https://github.com/silklinedata/silkline-python"
+"SDKs and plugins" = "https://silklinedata.com/docs/install"
 Pricing = "https://silklinedata.com/pricing"
 
 [tool.hatch.build.targets.wheel]
