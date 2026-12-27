@@ -66,9 +66,9 @@ Douyin's own open platform has a comment API too, but it only reads videos of ac
 
 ## Also
 
-- **AI agents**: the same endpoints as an MCP server for Claude, Cursor and VS Code: [silklinedata/silkline-mcp](https://github.com/silklinedata/silkline-mcp)
-- **Node.js**: [`npm i github:silklinedata/silkline-node`](https://github.com/silklinedata/silkline-node)
-- **Free data**: China's five hot lists in English, one CSV a day: [silklinedata/china-trending-daily](https://github.com/silklinedata/china-trending-daily)
+- **AI agents**: the same endpoints as an MCP server for Claude, Cursor and VS Code: [setup](https://silklinedata.com/docs/mcp) · [plugins and skills](https://silklinedata.com/docs/install)
+- **Node.js**: [`npm i https://silklinedata.com/downloads/silkline-node-0.2.0.tgz`](https://silklinedata.com/docs/install)
+- **Free data**: China's five hot lists in English, one CSV a day: [china-trending-daily on Kaggle](https://www.kaggle.com/datasets/datasilkline/china-trending-daily)
 - [Docs](https://silklinedata.com/docs) · [Pricing](https://silklinedata.com/pricing) · [Status](https://silklinedata.com/status)
 
 MIT licensed.
