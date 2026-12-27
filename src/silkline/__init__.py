@@ -1,4 +1,4 @@
-"""Silkline: live data from 35 platforms (Xiaohongshu, Douyin, Weibo, Taobao, TikTok, ...) through one API.
+"""Silkline Data: live data from 35 platforms (Xiaohongshu, Douyin, Weibo, Taobao, TikTok, ...) through one API.
 
     from silkline import Silkline
     print(Silkline().demo().data)        # a stored real answer: no key, no charge
