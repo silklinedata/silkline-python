@@ -2,7 +2,7 @@
 
 **Live data from Xiaohongshu (RedNote), Douyin, Weibo, Taobao, TikTok and 30 more platforms, in three lines of Python.**
 
-300+ endpoints on 35 platforms behind one API key: notes, videos, comments, profiles, products, reviews, hot lists. Clean JSON, paid per record, no subscription, no browser, no login of yours. Standard library only.
+The Python client for Silkline Data (silklinedata.com): 300+ endpoints on 35 platforms behind one API key: notes, videos, comments, profiles, products, reviews, hot lists. Clean JSON, paid per record, no subscription, no browser, no login of yours. Standard library only.
 
 ```bash
 pip install silkline
@@ -51,18 +51,18 @@ python3 examples/comments_to_csv.py douyin 7652213670639231729 --max-records 200
 
 | Platform | Endpoint | Per 1,000 comments | Minimum per page | Comments per page |
 |---|---|---|---|---|
-| Douyin | [`douyin/comments`](https://silklinedata.com/endpoints/douyin/comments) | $0.15 | $0.0008 | 10 |
+| Douyin | [`douyin/comments`](https://silklinedata.com/endpoints/douyin/comments) | $0.12 | $0.0008 | 10 |
 | Weibo | [`weibo/comments`](https://silklinedata.com/endpoints/weibo/comments) | $0.40 | $0.0025 | 10 |
 | Bilibili | [`bilibili/comments`](https://silklinedata.com/endpoints/bilibili/comments) | $0.50 | $0.0030 | 10 |
 | Xiaohongshu | [`xiaohongshu/comments`](https://silklinedata.com/endpoints/xiaohongshu/comments) | $1.20 | $0.0080 | 10 |
 
-Prices as listed on 2026-12-25; the live ones are in [pricing.json](https://silklinedata.com/pricing.json). You pay for the comments returned or the page minimum, whichever is more: 200 Douyin comments in full pages cost $0.03, and a video with 3 comments costs $0.0008. All four run on trial credit.
+Prices as listed on 2026-12-31; the live ones are in [pricing.json](https://silklinedata.com/pricing.json). You pay for the comments returned or the page minimum, whichever is more: 200 Douyin comments in full pages cost $0.024, and a video with 3 comments costs $0.0008. All four run on trial credit.
 
 Douyin's own open platform has a comment API too, but it only reads videos of accounts that have authorised your app ([what it gives](https://silklinedata.com/platforms/douyin/official-api)). If the videos are your own, start there.
 
 ### 用 Python 获取抖音、小红书、微博、B 站评论
 
-抖音开放平台的评论接口只能读已授权账号自己的视频。要读任意一条公开视频的评论，传视频链接或 ID 给 `douyin/comments`，按条计费，每 1,000 条 0.15 美元；上面的脚本自动翻页，存成 Excel 能直接打开的 CSV，到条数或花费上限就停。小红书、微博、B 站换第一个参数就行：`xiaohongshu`、`weibo`、`bilibili`。加 `--replies` 会连回复一起取。
+抖音开放平台的评论接口只能读已授权账号自己的视频。要读任意一条公开视频的评论，传视频链接或 ID 给 `douyin/comments`，按条计费，每 1,000 条 0.12 美元；上面的脚本自动翻页，存成 Excel 能直接打开的 CSV，到条数或花费上限就停。小红书、微博、B 站换第一个参数就行：`xiaohongshu`、`weibo`、`bilibili`。加 `--replies` 会连回复一起取。
 
 ## Also
 
